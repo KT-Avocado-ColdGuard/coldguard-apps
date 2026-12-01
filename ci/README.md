@@ -16,7 +16,8 @@ source commit, run URL, timestamps, image ID and scanner version. A missing JSON
 is explicitly recorded and never means no vulnerabilities. Trivy uses exit-code 0 only
 for report generation; scanner errors still fail the step. The separate Python gate
 returns 1 for HIGH/CRITICAL and 2 for invalid inputs. Neither is swallowed.
-No ECR or registry digest is claimed. Upload failure also fails CI.
+PR runs claim no ECR digest; main runs record the published ECR digests in reports/published-images.csv.
+Upload failure also fails CI.
 
 ## Exceptions
 `ci/security/exceptions.json` starts empty. No example CVE is approved.
@@ -34,8 +35,7 @@ requirements with the repository administrator; CI does not change repository se
 It tests normal decisions, HIGH/CRITICAL, valid/expired exceptions, scope and invalid reports.
 A real Trivy image scan is a separate workflow step. Local unit success does not prove
 Docker builds, database download failures or network timeouts have been tested on Actions.
-The initial local validation passed 33 tests on Python 3.12; Docker was unavailable locally.
-Actual Actions outcomes must be recorded after the PR runs. Do not disable the gate to
+The initial local validation passed 33 tests on Python 3.12. Do not disable the gate to
 make a vulnerable image green. Request individual security approval or update dependencies.
 
 Sources: https://github.com/aquasecurity/trivy-action
@@ -51,7 +51,8 @@ will require separate exception lists. Security review before merge is required.
 Manual run: after merging the workflow, Actions -> ColdGuard CI -> Run workflow.
 Before merge, opening a PR against main triggers validation.
 
-## Image Scan / published GHCR images
+## Image Scan (legacy GHCR images)
+GHCR is no longer used for deployment since 2026-11-28. Deployed images come from ECR, which scans on push.
 Workflow: `.github/workflows/scan.yml` / Actions name: Image Scan.
 Every six hours (UTC minute 17), discover all public tags for each of four images.
 This re-scans existing tags too, to catch newly disclosed vulnerabilities; it does not
@@ -67,7 +68,6 @@ No image publishing / deployment / AWS credentials are used. Exceptions start em
 Security review is required for policy changes. The shared gate conservatively requires
 all three facility-service reviews for exceptions; simulator exceptions require policy extension.
 Download published-service-tag-run-attempt artifacts. Source-build CI remains separate.
-Local tests: 36 passed. Real Actions build / scan / schedule execution remain unverified.
 
 
 ## 2026-11-24 검토 후 실행 정책 (위 초기 검증 기록보다 우선)
@@ -83,12 +83,12 @@ Local tests: 36 passed. Real Actions build / scan / schedule execution remain un
   재빌드로 이미지 ID가 달라지면 새 소스 커밋으로 다시 검사해야 합니다. 기존 태그를 지우지 마세요.
 - reports/published-images.csv와 published-*.json은 실제 ECR 조회 결과만 기록합니다.
 - 정책 / workflow / 예외 파일 변경은 보안 담당 리뷰 및 main 보호 규칙으로 통제해야 합니다.
-- 중앙 API / worker 코드가 없으므로 ECR 중앙 저장소 게시 / GitOps 쓰기 / Argo CD 연결은 미구현입니다.
-  앱 경로 / 실행 명령 / health / targetPort / GitOps 쓰기 인증과 리뷰 정책 확정 후 연결합니다.
-- Ansible 배포 및 운영 MQTT / MySQL 접속은 수행하지 않습니다.
+- main 실행은 같은 이미지를 ECR 저장소 6개(collector / controller / field-web / central-worker / control-api / control-ui)에 게시합니다.
+- AUTO_CD_ENABLED가 true이면 ci/update_deploy.py가 비공개 저장소 coldguard-deploy의 중앙 앱(central-worker / control-api) 이미지와 시설 릴리스 기록(facility/releases/site01.json)을 갱신하고, Argo CD가 중앙 앱에 반영합니다.
+- 시설 앱과 통제 UI는 coldguard-iac의 Ansible로 반영합니다. CI는 운영 MQTT / MySQL에 접속하지 않습니다.
 
 로컬 검증 기록: Windows Python 3.15에서 40개 중 39개 통과 / Linux 전용 1개 건너뜀.
 Python 3.12 Linux 컨테이너에서 네트워크 차단 후 40개 모두 통과.
 루트 Dockerfile linux/amd64 빌드 성공 (coldguard-ci-review:validation).
-실제 Trivy / Actions / ECR / Discord 전송은 미검증. 운영 연결 없음.
+Actions의 Trivy 검사 / ECR 게시 / Discord 알림은 main 실행에서 동작합니다.
 ECR 비교는 단일 플랫폼 manifest config digest 기준이며 CI build는 provenance=false를 사용합니다.
