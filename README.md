@@ -1,8 +1,10 @@
 # coldguard-apps
 
-ColdGuard의 냉동고 시뮬레이터 / 데이터 수집기 / 제어 명령 검사기 / Flask 현장 웹을 관리하는 저장소입니다.
+ColdGuard의 시설 프로그램(냉동고 시뮬레이터 / 데이터 수집기 / 제어 명령 검사기 / Flask 현장 웹)과 중앙 프로그램(수집 워커 / 통제 API / 통제 UI)을 관리하는 저장소입니다.
 
 시뮬레이터가 MQTT로 측정값을 전송하면 수집기가 MySQL에 저장합니다. 제어기는 AWS의 설정 명령을 검사해 냉동고로 전달하며, 현장 웹은 상태 조회와 문 조작 / 현장 잠금을 담당합니다.
+
+중앙(AWS EKS)에서는 수집 워커가 시설 기록을 받아 중앙 MySQL에 저장하고, 통제 API가 원격 설정 명령을 기록한 뒤 발행합니다. 통제 UI는 KT 관제 허브에서 관리자가 통제 API로 명령을 보내는 화면입니다.
 
 <br />
 
@@ -14,6 +16,9 @@ simulator/          냉동고 시뮬레이터
 collector/          데이터 수집기
 controller/         제어 명령 검사기
 field_web/          Flask 현장 웹 및 HTML
+central_worker/     중앙 수집 워커 (AWS EKS)
+control_api/        중앙 통제 API (AWS EKS)
+control_ui/         통제 UI (KT 관제 허브)
 config/             서비스별 환경변수 예시
 image/              냉동고 이미지
 main.py             로컬 연동 확인용 통합 실행
@@ -28,8 +33,13 @@ requirements.txt
 - [데이터 수집기](collector/README.md)
 - [제어 명령 검사기](controller/README.md)
 - [Flask 현장 웹](field_web/README.md)
+- [중앙 수집 워커](central_worker/README.md)
+- [중앙 통제 API](control_api/README.md)
+- [통제 UI](control_ui/README.md)
 
-DB 스키마와 배포 자료는 별도 저장소 `coldguard-gitops`에서 관리합니다.
+DB 스키마와 중앙 공용 인프라는 `coldguard-gitops`, 중앙 앱 배포 매니페스트는 비공개 저장소 `coldguard-deploy`, 시설·KT 허브 배포는 `coldguard-iac`의 Ansible에서 관리합니다.
+
+아래 설치 / 통합 실행 / 환경변수는 시설 프로그램 기준입니다. 중앙 프로그램은 각 README를 참고하세요.
 
 <br />
 
@@ -186,7 +196,9 @@ STATE_DB
 ## GitHub Actions CI
 
 PR / main 변경 시 단위 테스트 -> 공통 이미지 빌드 -> Trivy 전체 보고서 -> HIGH / CRITICAL 판정을 실행합니다.
+main에 합쳐지면 판정을 통과한 이미지 하나를 GitHub OIDC로 ECR 저장소 6개(collector / controller / field-web / central-worker / control-api / control-ui)에 게시합니다.
+자동 배포 설정(`AUTO_CD_ENABLED`)이 켜져 있으면 이어서 비공개 배포 저장소 `coldguard-deploy`의 중앙 앱(수집 워커 / 통제 API) 이미지와 시설 릴리스 기록을 갱신하고, Argo CD가 중앙 앱에 반영합니다.
+시설 앱과 통제 UI는 `coldguard-iac`의 Ansible로 반영합니다. CI 결과는 Discord로 알립니다.
 실행 / 보고서 다운로드 / 예외 / 실패 처리 방법은 [CI 안내](ci/README.md)를 참고하세요.
-ECR 게시와 운영 배포는 포함하지 않습니다.
 
 자동 배포 검증은 CI 게시 결과, 중앙·시설 적용 이미지 및 Discord 배포 알림을 함께 확인합니다.
