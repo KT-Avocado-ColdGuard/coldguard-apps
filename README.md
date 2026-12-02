@@ -193,6 +193,8 @@ STATE_DB
 
 각 프로그램을 단독 실행할 때는 위 공통 환경변수도 사용할 수 있습니다.
 
+<br />
+
 ## GitHub Actions CI
 
 PR / main 변경 시 단위 테스트 -> 공통 이미지 빌드 -> Trivy 전체 보고서 -> HIGH / CRITICAL 판정을 실행합니다.
